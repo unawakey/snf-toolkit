@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "SNF Autofill",
+  "version": "0.1.0",
+  "description": "Parse lead data and send fill requests to the local SNF Autofill server.",
+  "action": {
+    "default_title": "SNF Autofill",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "tabs",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://localhost:3747/*",
+    "https://www.snfwoundcare.com/*"
+  ]
+}

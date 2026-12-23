@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SNF Autofill</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-icon">SNF</div>
+      <div>
+        <h1>Autofill</h1>
+        <p>Paste lead, parse, send to local server</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-title">Raw lead</div>
+      <textarea id="rawInput" placeholder="DON:Jane Doe admin@facility.net ADMIN:John Smith Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 # of beds:100"></textarea>
+    </section>
+
+    <section class="card">
+      <div class="card-title">Actions</div>
+      <div class="actions">
+        <button id="btnDon" class="btn primary">Fill as DON</button>
+        <button id="btnAdmin" class="btn secondary">Fill as Admin</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">Status</div>
+      <div id="status" class="status">Idle</div>
+      <div id="log" class="log"></div>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
