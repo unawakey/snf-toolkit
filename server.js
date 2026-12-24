@@ -5,6 +5,9 @@ const fs = require('fs');
 
 const app = express();
 app.use(express.json());
+app.get('/lead-parser.mjs', (_req, res) => {
+  res.type('application/javascript').sendFile(path.join(__dirname, 'extension', 'lead-parser.mjs'));
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = 3747;

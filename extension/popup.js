@@ -1,38 +1,6 @@
-const FORM_URL = "https://www.snfwoundcare.com/webscraper";
+import { parseLead } from './lead-parser.mjs';
+
 const SERVER_URL = "http://localhost:3747";
-
-function extract(text, key) {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(escaped + "\\s*([\\s\\S]*?)(?=\\s*(?:DON:|ADMIN:|Facility:|Contact #:|Address:|Note:|#\\s*of beds:|$))", "i");
-  const m = text.match(pattern);
-  return m ? m[1].trim() : "";
-}
-
-function extractEmails(text) {
-  return [...text.matchAll(/[\w.+-]+@[\w.-]+\.\w+/g)].map(m => m[0]);
-}
-
-function cleanPersonName(value) {
-  return String(value || "")
-    .replace(/[\w.+-]+@[\w.-]+\.\w+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function parseRaw(raw) {
-  const emails = extractEmails(raw);
-  return {
-    facility: extract(raw, "Facility:"),
-    phone: extract(raw, "Contact #:"),
-    address: extract(raw, "Address:"),
-    beds: extract(raw, "# of beds:").replace(/\D/g, ""),
-    note: extract(raw, "Note:"),
-    don_name: cleanPersonName(extract(raw, "DON:")),
-    don_email: emails[0] || "",
-    admin_name: cleanPersonName(extract(raw, "ADMIN:")),
-    admin_email: emails[1] || ""
-  };
-}
 
 function log(msg) {
   const out = document.getElementById("log");
@@ -47,13 +15,33 @@ function setStatus(msg) {
   document.getElementById("status").textContent = msg;
 }
 
+function showLeadIssues(issues) {
+  const warning = document.getElementById("leadWarning");
+  const messages = issues.map(({ field, role, message }) => {
+    const label = role
+      ? (role === "don" ? "DON" : "Administrator") + " " + field.split("_")[1]
+      : field;
+    return label + " — " + message.toLowerCase();
+  });
+  warning.textContent = messages.length ? messages.join(". ") + ". Correct the pasted lead." : "";
+  warning.hidden = !messages.length;
+}
+
+const rawInput = document.getElementById("rawInput");
+rawInput.addEventListener("input", () => showLeadIssues(parseLead(rawInput.value).issues));
+
 async function sendFill(type) {
-  const raw = document.getElementById("rawInput").value.trim();
-  if (!raw) {
+  const raw = rawInput.value;
+  if (!raw.trim()) {
     setStatus("Paste lead data first");
     return;
   }
-  const f = parseRaw(raw);
+  const { fields: f, issues } = parseLead(raw);
+  showLeadIssues(issues);
+  if (issues.some(issue => !issue.role || issue.role === type)) {
+    setStatus("Correct the pasted lead before filling this role");
+    return;
+  }
   if (!f.facility) {
     setStatus("Facility is required");
     return;

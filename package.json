@@ -4,7 +4,8 @@
   "description": "SNF Wound Care form autofiller",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test lead-parsing.test.js"
   },
   "dependencies": {
     "express": "^4.18.2",

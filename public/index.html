@@ -170,7 +170,8 @@
     }
     .field-inp:focus { border-color: var(--red); }
     .field-inp.filled { border-color: #86efac; background: #f0fdf4; }
-    .field-inp.missing { border-color: #fca5a5; background: #fff5f5; }
+    .field-inp.missing, .field-inp[aria-invalid="true"] { border-color: #fca5a5; background: #fff5f5; }
+    .field-issue { grid-column: 2; color: var(--red-dark); }
 
     /* DIVIDER */
     .section-divider {
@@ -427,7 +428,7 @@
       </div>
       <div class="field-row">
         <span class="field-lbl">Note</span>
-        <input class="field-inp" id="f_note" type="text" placeholder="Optional">
+        <textarea class="field-inp" id="f_note" rows="2" placeholder="Optional"></textarea>
       </div>
 
       <div class="section-divider"><span>DON</span></div>
@@ -438,7 +439,7 @@
       </div>
       <div class="field-row">
         <span class="field-lbl">Email</span>
-        <input class="field-inp" id="f_don_email" type="text" placeholder="don@facility.net">
+        <input class="field-inp" id="f_don_email" type="email" placeholder="don@facility.net">
       </div>
 
       <div class="section-divider"><span>Admin</span></div>
@@ -449,7 +450,7 @@
       </div>
       <div class="field-row">
         <span class="field-lbl">Email</span>
-        <input class="field-inp" id="f_admin_email" type="text" placeholder="admin@facility.net">
+        <input class="field-inp" id="f_admin_email" type="email" placeholder="admin@facility.net">
       </div>
     </div>
   </div>
@@ -521,37 +522,52 @@
 
 </div>
 
-<script>
-// ── Parser (same logic as extension) ─────────────────────────────────────────
-function extract(text, key) {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(escaped + '\\s*([\\s\\S]*?)(?=\\s*(?:DON:|ADMIN:|Facility:|Contact #:|Address:|Note:|#\\s*of beds:|$))', 'i');
-  const m = text.match(pattern);
-  return m ? m[1].trim() : '';
+<script type="module">
+import { parseLead } from '/lead-parser.mjs';
+
+let fieldIssues = [];
+
+function isUnresolved({ input, edited }) {
+  return !edited || !input.value.trim() || !input.validity.valid;
 }
-function extractEmails(text) {
-  return [...text.matchAll(/[\w.+-]+@[\w.-]+\.\w+/g)].map(m => m[0]);
+
+function updateFieldIssue(issue) {
+  const unresolved = isUnresolved(issue);
+  issue.warning.hidden = !unresolved;
+  if (unresolved) {
+    issue.input.setAttribute('aria-invalid', 'true');
+    issue.input.setAttribute('aria-describedby', issue.warning.id);
+  } else {
+    issue.input.removeAttribute('aria-invalid');
+    issue.input.removeAttribute('aria-describedby');
+  }
 }
-function cleanPersonName(value) {
-  return String(value || '')
-    .replace(/[\w.+-]+@[\w.-]+\.\w+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+
+function showFieldIssues(issues) {
+  for (const { input, warning } of fieldIssues) {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+    warning.remove();
+  }
+  fieldIssues = issues.map(issue => {
+    const input = document.getElementById('f_' + issue.field);
+    const warning = document.createElement('small');
+    warning.id = input.id + '_issue';
+    warning.className = 'field-issue';
+    warning.textContent = issue.message + '. Enter the confirmed value.';
+    input.after(warning);
+    return { ...issue, input, warning, edited: false };
+  });
+  fieldIssues.forEach(updateFieldIssue);
 }
-function parseRaw(raw) {
-  const emails = extractEmails(raw);
-  return {
-    facility:    extract(raw, 'Facility:'),
-    phone:       extract(raw, 'Contact #:'),
-    address:     extract(raw, 'Address:'),
-    beds:        extract(raw, '# of beds:').replace(/\D/g, ''),
-    note:        extract(raw, 'Note:'),
-    don_name:    cleanPersonName(extract(raw, 'DON:')),
-    don_email:   emails[0] || '',
-    admin_name:  cleanPersonName(extract(raw, 'ADMIN:')),
-    admin_email: emails[1] || '',
-  };
-}
+
+document.querySelector('.field-grid').addEventListener('input', event => {
+  const issue = fieldIssues.find(({ input }) => input === event.target);
+  if (issue) {
+    issue.edited = true;
+    updateFieldIssue(issue);
+  }
+});
 
 function setField(id, val) {
   const el = document.getElementById(id);
@@ -606,9 +622,9 @@ function setJson(id, obj) {
 
 // ── Parse ─────────────────────────────────────────────────────────────────────
 document.getElementById('parseBtn').addEventListener('click', () => {
-  const raw = document.getElementById('rawInput').value.trim();
-  if (!raw) { showStatus('Paste some lead data first.', 'error'); return; }
-  const d = parseRaw(raw);
+  const raw = document.getElementById('rawInput').value;
+  if (!raw.trim()) { showStatus('Paste some lead data first.', 'error'); return; }
+  const { fields: d, issues } = parseLead(raw);
   setField('f_facility',   d.facility);
   setField('f_phone',      d.phone);
   setField('f_address',    d.address);
@@ -618,13 +634,16 @@ document.getElementById('parseBtn').addEventListener('click', () => {
   setField('f_don_email',  d.don_email);
   setField('f_admin_name', d.admin_name);
   setField('f_admin_email',d.admin_email);
+  showFieldIssues(issues);
 
   const missing = [];
   if (!d.facility)   missing.push('Facility');
   if (!d.phone)      missing.push('Phone');
   if (!d.beds)       missing.push('Beds');
 
-  if (missing.length) {
+  if (issues.length) {
+    showStatus('Review the highlighted fields before filling.', 'info');
+  } else if (missing.length) {
     showStatus(`Parsed! Missing: ${missing.join(', ')} — fill manually.`, 'info');
     missing.forEach(m => {
       const map = { Facility: 'f_facility', Phone: 'f_phone', Beds: 'f_beds' };
@@ -644,6 +663,12 @@ document.getElementById('autoSubmit').addEventListener('change', function() {
 
 // ── Fill ──────────────────────────────────────────────────────────────────────
 async function doFill(type) {
+  const issue = fieldIssues.find(issue => (!issue.role || issue.role === type) && isUnresolved(issue));
+  if (issue) {
+    showStatus('Resolve the highlighted parsing issues before filling.', 'error');
+    issue.input.focus();
+    return;
+  }
   const f = getFields();
   if (!f.facility) { showStatus('Facility name is required.', 'error'); return; }
   const name  = type === 'don' ? f.don_name  : f.admin_name;
