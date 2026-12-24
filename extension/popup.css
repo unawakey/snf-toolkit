@@ -87,9 +87,9 @@ textarea {
 }
 
 .btn.primary { background: var(--primary); color: #fff; }
-.btn.primary:not(:disabled):hover { background: var(--primary-dark); }
+.btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--primary-dark); }
 .btn.secondary { background: var(--secondary); color: #fff; }
-.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 
 .status {
   font-size: 12px;

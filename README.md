@@ -15,9 +15,9 @@ You need a compatible Chrome or Brave browser that supports Chromium 106 or late
 
 ## Use the extension
 
-1. Open https://www.snfwoundcare.com/webscraper in the active tab, then open SNF Autofill. The popup checks the tab, permission, and form before enabling lead entry.
+1. Open https://www.snfwoundcare.com/webscraper in the active tab, then open SNF Autofill. The popup checks the tab, permission, and whether the form has rendered before enabling lead entry.
 2. If you see **Grant POWR access**, choose it and approve access to `www.powr.io`. If the browser closes the popup, reopen it on the webscraper tab. If the popup is waiting for the form, give the page time to load. Reload the webscraper and reopen the popup if the form stays unavailable.
-3. When the popup says **Ready**, paste one lead and check the facility and contact details against the authorized source. The paste stays in the open popup. Choose **Fill as DON** or **Fill as Admin** to start a fill. Correct any ambiguity for that role and try again. Facility and the selected contact name are required. An ordinary missing email is allowed.
+3. When the popup says **Ready**, paste one lead and check the facility and contact details against the authorized source. The paste stays in the open popup. Choose **Fill as DON** or **Fill as Admin** to check all ten mapped controls before filling. Correct any ambiguity for that role and try again. Facility and the selected contact name are required. An ordinary missing email is allowed.
 4. If the form already contains mapped values, choose **Overwrite and fill** only after confirming it is safe to replace those values. Cancel leaves the form as it was. Missing mapped fields such as email, phone, address, and beds are cleared when a fill succeeds.
 5. Keep the popup open until the field results appear. Review the form against the authorized source, make any corrections in the form, and submit manually only when authorized. If the popup reports an incomplete or unconfirmed fill, inspect the form before retrying.
 

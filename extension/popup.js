@@ -4,6 +4,7 @@ import { findFrames } from './target.mjs';
 import { fillForm } from './fill-form.mjs';
 
 const frameAccess = { origins: [powr.origin + '/*'] };
+const readyStatus = 'Ready. Paste a lead and choose a fill action to check all 10 mapped controls.';
 const rawInput = document.getElementById('rawInput');
 const donButton = document.getElementById('btnDon');
 const adminButton = document.getElementById('btnAdmin');
@@ -22,7 +23,14 @@ function setStatus(message) {
   if (status.textContent !== message) status.textContent = message;
 }
 
+function hasBlockingIssue(issues, role) {
+  return issues.some(issue => !issue.role || issue.role === role);
+}
+
 function showLeadIssues(issues) {
+  // Keep blocked actions focusable so activation can explain how to proceed.
+  donButton.setAttribute('aria-disabled', String(hasBlockingIssue(issues, 'don')));
+  adminButton.setAttribute('aria-disabled', String(hasBlockingIssue(issues, 'admin')));
   const warning = document.getElementById('leadWarning');
   const messages = issues.map(({ field, role, message }) => {
     const label = role
@@ -106,7 +114,7 @@ async function checkReadiness({ afterGrant, denied } = {}) {
 function refreshReadiness(options) {
   return runAction(async () => {
     if (await checkReadiness(options)) {
-      setStatus('Ready. Paste a lead and choose a fill action.');
+      setStatus(readyStatus);
     }
   });
 }
@@ -190,7 +198,7 @@ function fill(type) {
   }
   const { fields: lead, issues } = parseLead(rawInput.value);
   showLeadIssues(issues);
-  if (issues.some(issue => !issue.role || issue.role === type)) {
+  if (hasBlockingIssue(issues, type)) {
     setStatus('Correct the pasted lead before filling this role');
     return;
   }
@@ -230,7 +238,7 @@ grantButton.addEventListener('click', () => runAction(async () => {
     return;
   }
   if (await checkReadiness({ afterGrant: granted, denied: !granted })) {
-    setStatus('Ready. Paste a lead and choose a fill action.');
+    setStatus(readyStatus);
   }
 }));
 chrome.permissions.onRemoved.addListener(({ origins }) => {

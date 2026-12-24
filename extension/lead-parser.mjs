@@ -100,9 +100,12 @@ function readFields(cells) {
     if (labels.length > 1) compactRow = cell.row;
 
     for (const label of labels) {
-      entry.parts.push({
-        text: cell.value.slice(start, label.start), cell, separator, owned: ownsCell(entry, cell),
-      });
+      const text = cell.value.slice(start, label.start);
+      // A prefix in the role's cell on a new row ends an open Note. A
+      // standalone email cell can still belong to the Note.
+      const startsContactRow = entry.key === 'note' && cell.row !== entry.cell.row &&
+        isContact(label.key) && emailList(text).length > 0;
+      entry.parts.push({ text, cell, separator, owned: ownsCell(entry, cell) && !startsContactRow });
       entry = { key: label.key, cell, parts: [], emails: new Set(), ambiguous: false };
       entries.push(entry);
       start = label.end;
@@ -117,68 +120,112 @@ function readFields(cells) {
 }
 
 function resolveContactEmails(entries) {
-  for (let index = 1; index < entries.length; index++) {
-    const next = entries[index];
-    if (!isContact(next.key)) continue;
-    resolvePrefix(entries[index - 1], next);
-  }
-
+  const contacts = new Map();
   for (const entry of entries) {
     if (!isContact(entry.key)) continue;
-    const value = fieldText(entry);
-    for (const email of value.match(EMAIL) || []) entry.emails.add(email);
-    entry.name = value.replace(EMAIL, '').replace(/\s+/g, ' ').trim();
+    const suffixes = entry.parts.flatMap(part =>
+      part.owned ? (part.text.match(EMAIL) || []).map(email => ({ email, part })) : []
+    );
+    contacts.set(entry, { entry, suffixes, prefixes: [] });
+    entry.name = fieldText(entry).replace(EMAIL, '').replace(/\s+/g, ' ').trim();
+  }
+
+  const boundaries = [];
+  const boundaryEmails = new Set();
+  for (let index = 1; index < entries.length; index++) {
+    const next = contacts.get(entries[index]);
+    if (!next) continue;
+    const previous = entries[index - 1];
+    const parts = previous.parts.filter(part => part.text.trim());
+    const tail = parts.at(-1);
+    if (!tail) continue;
+
+    if (!tail.owned) {
+      next.prefixes.push(...unownedPrefixes(parts, next.entry.cell.row));
+    } else if (isContact(previous.key) && tail.cell.row === next.entry.cell.row) {
+      const boundary = contactBoundary(contacts.get(previous), next, parts);
+      if (!boundary) continue;
+      for (const candidate of boundary.candidates) boundaryEmails.add(candidate);
+      if (boundary.kind === 'prefix') {
+        next.prefixes.push(...boundary.candidates);
+      } else {
+        boundaries.push(boundary);
+      }
+    }
+  }
+
+  // The boundary candidates stay available while both contacts are evaluated.
+  for (const { previous, next, candidates, kind } of boundaries) {
+    if (kind !== 'ambiguous' && candidates.length === 1 && previous.suffixes.length === 1) {
+      const nextSuffixes = new Set(next.suffixes
+        .filter(candidate => !boundaryEmails.has(candidate))
+        .map(candidate => candidate.email));
+      const hasSameCellPrefix = previous.prefixes.some(({ part }) => part.cell === previous.entry.cell);
+      const candidate = candidates[0];
+      const hasCompetingSuffix = [...nextSuffixes].some(email => email !== candidate.email);
+
+      if (kind === 'split' && hasSameCellPrefix && !next.prefixes.length && !hasCompetingSuffix) {
+        next.prefixes.push(candidate);
+        continue;
+      }
+      if (!previous.prefixes.length && !next.prefixes.length && nextSuffixes.size === 1) {
+        continue;
+      }
+    }
+    previous.entry.ambiguous = next.entry.ambiguous = true;
+  }
+
+  const prefixes = new Set([...contacts.values()].flatMap(contact => contact.prefixes));
+  for (const { entry, suffixes, prefixes: ownPrefixes } of contacts.values()) {
+    for (const candidate of [...suffixes.filter(candidate => !prefixes.has(candidate)), ...ownPrefixes]) {
+      entry.emails.add(candidate.email);
+    }
   }
 }
 
-function resolvePrefix(previous, next) {
-  const parts = previous.parts.filter(part => part.text.trim());
+function unownedPrefixes(parts, row) {
+  const prefixes = [];
+  // A run of adjacent, unowned email cells can introduce the following role.
+  for (let index = parts.length - 1; index >= 0; index--) {
+    const part = parts[index];
+    const emails = emailList(part.text);
+    if (part.owned || !emails.length || row - part.cell.row > 1) break;
+    for (const email of emails) prefixes.push({ email, part });
+    row = part.cell.row;
+  }
+  return prefixes;
+}
+
+function contactBoundary(previous, next, parts) {
   const tail = parts.at(-1);
-  if (!tail) return;
+  const candidates = previous.suffixes.filter(({ part }) => part === tail);
+  const terminal = tail.text.match(EMAIL_AT_END);
 
-  if (!tail.owned) {
-    // A run of adjacent, unowned email cells can introduce the following role.
-    let row = next.cell.row;
-    for (let index = parts.length - 1; index >= 0; index--) {
-      const part = parts[index];
-      const emails = emailList(part.text);
-      if (part.owned || !emails.length || row - part.cell.row > 1) break;
-      for (const email of emails) next.emails.add(email);
-      row = part.cell.row;
-    }
-    return;
+  if (tail.cell === next.entry.cell) {
+    if (!terminal) return;
+    const afterName = tail.text.slice(0, terminal.index).trim() || parts.length > 1;
+    const kind = candidates.length === 1 && (afterName || previous.entry.cell !== next.entry.cell)
+      ? 'prefix'
+      : 'ambiguous';
+    return { previous, next, candidates, kind };
   }
 
-  if (!isContact(previous.key) || tail.cell.row !== next.cell.row) return;
-
-  if (tail.cell === next.cell) {
-    const prefix = tail.text.match(EMAIL_AT_END);
-    if (!prefix) return;
-    const beforeEmail = tail.text.slice(0, prefix.index);
-    const emails = tail.text.match(EMAIL);
-    // In compact input a single address after the preceding name introduces
-    // the next role. An email-only prefix in the next role's own cell also does.
-    const afterName = beforeEmail.trim() || parts.length > 1;
-    if (emails.length === 1 && (afterName || previous.cell !== next.cell)) {
-      next.emails.add(prefix[1]);
-      tail.text = beforeEmail;
-    } else {
-      previous.ambiguous = next.ambiguous = true;
+  const standalone = emailList(tail.text).length > 0;
+  if (standalone) {
+    const name = parts.slice(0, -1).findLast(part => (
+      part.owned && part.cell.row === next.entry.cell.row && part.text.replace(EMAIL, '').trim()
+    ));
+    // Preserve the flattened layout with empty cells on both sides of the email.
+    if (candidates.length === 1 && name &&
+        tail.cell.column - name.cell.column > 1 && next.entry.cell.column - tail.cell.column > 1) {
+      return { previous, next, candidates, kind: 'prefix' };
     }
-    return;
   }
 
-  if (!EMAIL_ONLY.test(tail.text.trim())) return;
-  const name = parts.slice(0, -1).findLast(part => (
-    part.owned && part.cell.row === next.cell.row && part.text.replace(EMAIL, '').trim()
-  ));
-  // The flattened clipboard layout separates the preceding name, the email,
-  // and the following role with empty cells on both sides of the email.
-  if (name && tail.cell.column - name.cell.column > 1 && next.cell.column - tail.cell.column > 1) {
-    next.emails.add(tail.text.trim());
-    tail.text = '';
-  } else {
-    previous.ambiguous = next.ambiguous = true;
+  // A quoted value containing both the name and email keeps its own contents.
+  if (standalone || (terminal && !tail.cell.quoted)) {
+    const kind = !standalone && tail.cell.column + 1 === next.entry.cell.column ? 'split' : 'tab';
+    return { previous, next, candidates, kind };
   }
 }
 

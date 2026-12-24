@@ -254,6 +254,8 @@ test('production popup retains parser warnings, role ownership, and literal plac
   let frame = await visit();
   await paste(conflicting);
   assert.match(await popup.locator('#leadWarning').textContent(), /DON email.*(?:ambiguous|conflicting|competing|multiple)/i);
+  assert.equal(await popup.locator('#btnDon').isDisabled(), true);
+  assert.equal(await popup.locator('#btnAdmin').isEnabled(), true);
   assert.match(await press('#btnDon'), /Correct the pasted lead/);
   assert.deepEqual(await events(frame), []);
   assert.match(await press('#btnAdmin'), /^Fill verified/);
@@ -273,13 +275,13 @@ test('production popup retains parser warnings, role ownership, and literal plac
   assert.match(await press('#btnAdmin'), /already contains mapped values/);
   assert.match(await press('#confirmOverwrite'), /^Fill verified/);
   assert.equal(await field(frame, 'name').inputValue(), 'John Smith');
-  assert.equal(await field(frame, 'email').inputValue(), 'admin@facility.net');
+  assert.equal(await field(frame, 'email').inputValue(), 'admin@example.test');
 
   frame = await visit();
   await paste(placeholder.replace('ADMIN:', 'ADMIN:\t'));
   assert.match(await press('#btnAdmin'), /^Fill verified/);
   assert.equal(await field(frame, 'name').inputValue(), 'John Smith');
-  assert.equal(await field(frame, 'email').inputValue(), 'admin@facility.net');
+  assert.equal(await field(frame, 'email').inputValue(), 'admin@example.test');
   assert.equal(await field(frame, 'beds').inputValue(), '100');
 
   assert.ok(placeholder.includes(' # of beds:'));
@@ -290,7 +292,7 @@ test('production popup retains parser warnings, role ownership, and literal plac
     await assertRecord(frame, {
       facility: 'Name', company: true, beds: '100', count: '1', phone: '555-000-0000',
       address: '123 Main St, City, ST 00000', corporate: '',
-      role: 'Administrator', name: 'John Smith', email: 'admin@facility.net',
+      role: 'Administrator', name: 'John Smith', email: 'admin@example.test',
     });
   }
 
@@ -301,6 +303,43 @@ test('production popup retains parser warnings, role ownership, and literal plac
     facility: 'Sample Home', company: true, beds: '', count: '1', phone: '', address: '',
     corporate: '', role: 'Administrator', name: 'John Doe', email: 'john@example.com',
   });
+});
+
+test('popup blocks both roles for unresolved emails and fills corrected compact prefixes', async t => {
+  const { popup, visit, paste, press } = await open(t);
+  let frame = await visit();
+  const compact = 'dana@example.test DON:Dana Sample alex@example.test\tADMIN:Alex Sample Facility:Sample Home';
+  for (const unresolved of [
+    compact.replace('alex@example.test', 'first@example.test second@example.test'),
+    'DON:Dana Sample alex@example.test\tADMIN:Alex Sample Facility:Sample Home',
+    'ADMIN:Alex Sample dana@example.test\tDON:Dana Sample Facility:Sample Home',
+  ]) {
+    await paste(unresolved);
+    const warning = await popup.locator('#leadWarning').textContent();
+    assert.match(warning, /DON email[^.]*ambiguous/i);
+    assert.match(warning, /Administrator email[^.]*ambiguous/i);
+    for (const button of ['#btnDon', '#btnAdmin']) {
+      assert.equal(await popup.locator(button).isDisabled(), true, button);
+      assert.match(await press(button), /Correct the pasted lead/);
+    }
+    assert.equal(await popup.locator('#rawInput').isEnabled(), true);
+    assert.deepEqual(await events(frame), []);
+  }
+
+  await paste(compact);
+  assert.equal(await popup.locator('#leadWarning').isVisible(), false);
+  assert.equal(await popup.locator('#btnDon').isEnabled(), true);
+  assert.equal(await popup.locator('#btnAdmin').isEnabled(), true);
+  assert.match(await press('#btnDon'), /^Fill verified/);
+  await assertRecord(frame, { ...don, beds: '', phone: '', address: '' });
+  assert.match(await press('#btnAdmin'), /already contains mapped values/);
+  assert.match(await press('#confirmOverwrite'), /^Fill verified/);
+  await assertRecord(frame, { ...admin, beds: '', phone: '', address: '' });
+
+  frame = await visit();
+  await paste('Note: Verified\nalex@example.test ADMIN:Alex Sample\nFacility:Sample Home');
+  assert.match(await press('#btnAdmin'), /^Fill verified/);
+  await assertRecord(frame, { ...admin, beds: '', phone: '', address: '' });
 });
 
 async function assertLeadControls(popup, disabled) {
@@ -397,6 +436,7 @@ test('production popup refuses changed overwrite state, ambiguous frames, and un
     ['other-company', 'Company type (SNF Facility): another company choice is selected'],
   ]) {
     frame = await visit(mode);
+    assert.match(await settled(), /^Ready\..*choose a fill action to check all 10 mapped controls/i, mode);
     await paste(lead);
     assert.match(await press('#btnDon'), /Preflight failed. No fields were changed./, mode);
     assert.ok((await rows()).includes(reason));

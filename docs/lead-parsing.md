@@ -31,21 +31,21 @@ A label owns its inline value and subsequent value cells in the same row until a
 
 ### Notes
 
-- Preserve supported note continuations, including an email-only line that belongs to an open note.
+- Preserve supported note continuations, including an email-only line that belongs to an open note. On a new row, an unquoted email that shares a cell with its following contact label is a compact contact prefix.
 - Treat a quoted value after `Note:` as literal, including a value beginning with `ADMIN:` or another recognized label.
 - A standalone quoted multiline cell beginning with `Note:` can introduce its own field on a new row, including after a blank Facility row. Preserve the form where the label and value share the quoted cell.
 - Browser textarea values use LF for line breaks. The parser preserves the embedded line breaks and tabs it receives. The verified POWR form has no mapped Note control.
 
 ## Contact email ownership
 
-Determine field ownership before resolving email assignments. A clear association can come from an email immediately preceding its role in an established compact or spreadsheet arrangement, an email in the role's own text, a trailing email cell on the role's row, or an unclaimed standalone email cell or row immediately before the role.
+Determine field ownership first. Collect email occurrences and examine both contacts around a boundary before assigning an address. Each occurrence can supply one role. Facility, Contact #, Address, and Note retain the emails they own. Label-recognition metadata, the placement of an unrelated shared field, and global email order supply no ownership evidence.
 
-- Each occurrence can supply at most one role. An email owned by Facility, Contact #, Address, or Note remains in that field.
-- Preserve the compact prefix convention and the existing flattened spreadsheet fixture with double-tab separators. An empty cell alone does not establish an association. Use the surrounding contact and field boundaries.
-- An email between two contacts on a row can belong to either role when the structure gives no clear owner. Distinct prefix and trailing emails for one role, or multiple competing standalone email rows, can also leave an association unresolved.
-- Leave ambiguous emails blank and report the affected role or field. Preserve unrelated fields and the confirmed information for the other role. Global email order supplies no ownership evidence.
+- **Compact prefixes.** A single email can introduce a role in the same cell at the start of that cell or after the preceding contact's name. An unclaimed standalone email cell or adjacent email row can also introduce a role. A tab can split an established compact prefix run after the first contact's name and the next address. The first contact's own same-cell prefix supplies evidence for the run when the contacts have no competing addresses.
+- **Structured suffixes.** An email in a contact's text or in a trailing value cell belongs to that contact when the boundary is clear, such as when the next role starts on a new row. For two contacts on the same row, one suffix per contact confirms the paired layout when there is no conflicting prefix evidence.
+- **Flattened clipboard.** Preserve the double-tab layout with an empty cell on each side of the standalone email between the name and the following role. A single empty cell supplies insufficient evidence.
+- **Unresolved boundaries.** A lone email between contacts on a tabbed row can be either a suffix or a prefix. Competing addresses can also make both roles ambiguous. Leave the affected email fields blank and report each affected role. A conflict confined to one role leaves the other role's confirmed address intact. This includes competing standalone email rows or distinct addresses in a clear prefix and a suffix. A role with no email candidate has an ordinary missing email.
 
-An email in role text, for example `DON: Jane Smith jane@example.com`, supplies both fields when the ownership is clear.
+The tabbed regression `DON:Jane Smith jane@example.test\tADMIN:John Doe\nFacility:Sample Home` now requires both email fields to be blank and an ambiguity issue for each role. The prior expectation assigned the address to DON. The tab leaves the same ownership question whether `Facility:` appears before or after the contacts or on its own row.
 
 ## Missing and conflicting information
 

@@ -121,8 +121,8 @@ function readPlaceholder(filename) {
   return textarea[1];
 }
 
-// Preserve the exact compact sample from the retired web interface.
-const compactNoteSample = 'don@facility.net DON:Jane Doe admin@facility.net ADMIN:John Smith ' +
+// Preserve the compact layout from the retired web interface with reserved example addresses.
+const compactNoteSample = 'don@example.test DON:Jane Doe admin@example.test ADMIN:John Smith ' +
   'Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 Note:Info verified # of beds:100';
 const popupPlaceholder = readPlaceholder('extension/popup.html');
 assert.match(compactNoteSample, / Facility:/);
@@ -133,12 +133,12 @@ const placeholderFields = {
   beds: '100',
   don_name: 'Jane Doe',
   admin_name: 'John Smith',
-  admin_email: 'admin@facility.net',
+  admin_email: 'admin@example.test',
 };
 const compactNoteFields = {
   ...placeholderFields,
   note: 'Info verified',
-  don_email: 'don@facility.net',
+  don_email: 'don@example.test',
 };
 
 const specificationCases = [
@@ -172,7 +172,66 @@ const specificationCases = [
   }],
 ];
 
+const boundaryFields = {
+  facility: 'Sample Home', phone: '', address: '', note: '', beds: '',
+  don_name: 'Jane Smith', admin_name: 'John Doe',
+};
+const tabbedContacts = 'DON:Jane Smith jane@example.test\tADMIN:John Doe';
+const boundaryRoles = ['admin', 'don'];
+
 const ambiguityCases = [
+  {
+    description: 'a lone email before a tabbed Administrator label',
+    raw: 'DON:Jane Doe admin@example.test\tADMIN:John Smith Facility:Name',
+    fields: { facility: 'Name', phone: '', address: '', note: '', beds: '',
+      don_name: 'Jane Doe', admin_name: 'John Smith' },
+    roles: ['admin', 'don'],
+  },
+  {
+    description: 'a lone email before a tabbed DON label in reversed role order',
+    raw: 'ADMIN:John Smith don@example.test\tDON:Jane Doe Facility:Name',
+    fields: { ...boundaryFields, facility: 'Name', don_name: 'Jane Doe', admin_name: 'John Smith' },
+    roles: boundaryRoles,
+  },
+  ...[
+    ['Facility on the next row', tabbedContacts + '\nFacility:Sample Home'],
+    ['Facility after the second role', tabbedContacts + ' Facility:Sample Home'],
+    ['Facility before the first role', 'Facility:Sample Home ' + tabbedContacts],
+  ].map(([description, raw]) => ({
+    description: 'the same lone boundary email with ' + description,
+    raw, fields: boundaryFields, roles: boundaryRoles,
+  })),
+  {
+    description: 'competing emails in two cells across a contact boundary',
+    raw: 'DON:Jane Smith jane@example.test\tother@example.test\tADMIN:John Doe john@example.test\nFacility:Sample Home',
+    fields: boundaryFields,
+    roles: boundaryRoles,
+  },
+  {
+    description: 'a split compact prefix competing with a suffix on the next contact',
+    raw: 'jane@example.test DON:Jane Smith other@example.test\tADMIN:John Doe john@example.test\nFacility:Sample Home',
+    fields: boundaryFields,
+    roles: boundaryRoles,
+  },
+  {
+    description: 'a same-cell prefix competing with a suffix while the other role has a confirmed email',
+    raw: tabbedContacts.replace('ADMIN:', 'other@example.test ADMIN:') + ' john@example.test\nFacility:Sample Home',
+    fields: { ...boundaryFields, don_email: 'jane@example.test' },
+    roles: ['admin'],
+  },
+  {
+    description: 'competing compact emails before a tab-separated Administrator label',
+    raw: 'jane@example.test DON:Jane Smith first@example.test second@example.test\tADMIN:John Doe Facility:Sample Home',
+    fields: { facility: 'Sample Home', phone: '', address: '', note: '', beds: '',
+      don_name: 'Jane Smith', admin_name: 'John Doe' },
+    roles: ['admin', 'don'],
+  },
+  {
+    description: 'an email list in a standalone cell between roles',
+    raw: lead(['DON:\tJane Smith\tfirst@example.test second@example.test\tADMIN:\tJohn Doe']),
+    fields: { don_name: 'Jane Smith', admin_name: 'John Doe' },
+    roles: ['admin', 'don'],
+  },
   {
     description: 'missing emails for both roles',
     raw: lead([donName, adminName]),
@@ -242,6 +301,26 @@ const ambiguityCases = [
 ];
 
 const releaseRegressions = [
+  ['assigns paired suffixes across a tab with Facility before the first role',
+    'Facility:Sample Home ' + tabbedContacts + ' john@example.test',
+    { ...boundaryFields, don_email: 'jane@example.test', admin_email: 'john@example.test' }],
+  ['assigns paired suffixes in reversed role order',
+    'Facility:Sample Home ADMIN:John Doe john@example.test\tDON:Jane Smith jane@example.test',
+    { ...boundaryFields, don_email: 'jane@example.test', admin_email: 'john@example.test' }],
+  ['assigns paired suffixes across a tab with Facility after the second role',
+    tabbedContacts + ' john@example.test Facility:Sample Home',
+    { ...boundaryFields, don_email: 'jane@example.test', admin_email: 'john@example.test' }],
+  ['assigns paired suffixes in trailing spreadsheet cells',
+    'DON:\tJane Smith\tjane@example.test\tADMIN:\tJohn Doe\tjohn@example.test\nFacility:Sample Home',
+    { ...boundaryFields, don_email: 'jane@example.test', admin_email: 'john@example.test' }],
+  ['keeps a compact Administrator prefix after an open Note',
+    'Note: Verified\njohn@example.test ADMIN:John Doe\nFacility:Sample Home',
+    { facility: 'Sample Home', phone: '', address: '', beds: '', note: 'Verified',
+      admin_name: 'John Doe', admin_email: 'john@example.test' }],
+  ['keeps both compact prefixes when a tab precedes the Administrator label',
+    'jane@example.test DON:Jane Smith john@example.test\tADMIN:John Doe Facility:Sample Home',
+    { facility: 'Sample Home', phone: '', address: '', beds: '', note: '',
+      don_name: 'Jane Smith', don_email: 'jane@example.test', admin_name: 'John Doe', admin_email: 'john@example.test' }],
   ['B1 completed quoted note followed by a compact Administrator prefix',
     'Note:\t"Line one\nLine two"\njohn@example.com ADMIN:John Doe\nFacility:Sample Home',
     { facility: 'Sample Home', phone: '', address: '', beds: '', note: 'Line one\nLine two', ...expectedAdmin }],
@@ -263,7 +342,7 @@ function placeholderVariations(name, placeholder, fields, hasNote) {
 
   // Keep the Administrator email and its role together when moving the boundary.
   // Splitting those tokens across arbitrary cells could change their ownership.
-  const fieldStarts = ['admin@facility.net ADMIN:', ...labels.slice(2)];
+  const fieldStarts = ['admin@example.test ADMIN:', ...labels.slice(2)];
   for (const fieldStart of fieldStarts) {
     const boundary = ' ' + fieldStart;
     assert.ok(placeholder.includes(boundary));
@@ -308,6 +387,27 @@ function quotedNoteVariations() {
 }
 
 const separatorVariations = [
+  ...[['LF', '\n'], ['CRLF', '\r\n'], ['CR', '\r']].flatMap(([kind, row]) => [
+    ['keeps the Administrator prefix after a Note continuation with ' + kind,
+      ['Note: Verified', 'ops@example.test', 'john@example.test  ADMIN:John Doe', 'Facility:Sample Home'].join(row),
+      { facility: 'Sample Home', phone: '', address: '', beds: '', note: 'Verified' + row + 'ops@example.test',
+        admin_name: 'John Doe', admin_email: 'john@example.test' }],
+    ['keeps the DON prefix after a Note with ' + kind,
+      ['Note: Verified', 'jane@example.test DON:Jane Smith', 'Facility:Sample Home'].join(row),
+      { facility: 'Sample Home', phone: '', address: '', beds: '', note: 'Verified',
+        don_name: 'Jane Smith', don_email: 'jane@example.test' }],
+  ]),
+  ['keeps a Note continuation in its own cell ahead of a tabbed role',
+    'Note: Verified\nops@example.test\tDON:\tJane Smith\nFacility:Sample Home',
+    { facility: 'Sample Home', phone: '', address: '', beds: '', note: 'Verified\nops@example.test',
+      don_name: 'Jane Smith' }],
+  ...[['inline', 'DON:Jane Smith Facility:Sample Home'], ['tabbed', 'DON:\tJane Smith\tFacility:Sample Home']]
+    .map(([kind, suffix]) => [
+      'keeps both compact prefixes with a tab before the ' + kind + ' DON label',
+      'john@example.test ADMIN:John Doe jane@example.test\t' + suffix,
+      { facility: 'Sample Home', phone: '', address: '', beds: '', note: '',
+        admin_name: 'John Doe', admin_email: 'john@example.test', don_name: 'Jane Smith', don_email: 'jane@example.test' },
+    ]),
   ...placeholderVariations('compact note sample', compactNoteSample, compactNoteFields, true),
   ...placeholderVariations('extension', popupPlaceholder, { ...placeholderFields, note: '' }, false),
   ...quotedNoteVariations(),
