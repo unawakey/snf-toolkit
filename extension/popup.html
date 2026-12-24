@@ -9,39 +9,37 @@
 <body>
   <div class="app" aria-busy="true">
     <header class="header">
-      <div class="header-icon">SNF</div>
-      <div>
-        <h1>Autofill</h1>
-        <p>Fill the POWR form in the active webscraper tab</p>
-      </div>
+      <img src="icons/snf-toolkit-128.png" width="36" height="36" alt="" />
+      <span>SNF Toolkit</span>
     </header>
 
-    <section class="card">
-      <label class="card-title" for="rawInput">Raw lead</label>
-      <textarea id="rawInput" disabled placeholder="DON:Jane Doe admin@example.test ADMIN:John Smith Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 # of beds:100"></textarea>
-    </section>
+    <main class="autofill">
+      <h1>Autofill</h1>
 
-    <section class="card">
-      <div class="card-title">Actions</div>
-      <div class="actions">
-        <button id="btnDon" disabled class="btn primary">Fill as DON</button>
-        <button id="btnAdmin" disabled class="btn secondary">Fill as Admin</button>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">Status</div>
-      <div id="leadWarning" class="status" role="status" hidden></div>
-      <div id="status" class="status" role="status">Checking the webscraper and POWR access.</div>
-      <button id="grant" class="btn secondary" hidden>Grant POWR access</button>
-      <div id="overwriteActions" hidden>
-        <div class="actions">
-          <button id="confirmOverwrite" class="btn primary">Overwrite and fill</button>
-          <button id="cancelOverwrite" class="btn secondary">Cancel</button>
+      <div class="status-group">
+        <div id="status" class="status" role="status">Checking the webscraper and POWR access.</div>
+        <button id="grant" class="btn secondary" hidden>Grant POWR access</button>
+        <div id="overwriteActions" hidden>
+          <div class="actions">
+            <button id="confirmOverwrite" class="btn primary">Overwrite and fill</button>
+            <button id="cancelOverwrite" class="btn secondary">Cancel</button>
+          </div>
         </div>
       </div>
+
+      <div class="lead">
+        <label for="rawInput">Raw lead</label>
+        <textarea id="rawInput" disabled aria-describedby="leadWarning" placeholder="DON:Jane Doe admin@example.test ADMIN:John Smith Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 # of beds:100"></textarea>
+        <div id="leadWarning" class="status" data-tone="warning" role="status" hidden></div>
+        <div class="actions">
+          <button id="btnDon" disabled class="btn primary">Fill as DON</button>
+          <button id="btnAdmin" disabled class="btn primary">Fill as Admin</button>
+        </div>
+      </div>
+
       <div id="log" class="log"></div>
-    </section>
+    </main>
+    <footer>Review the filled form, then submit it manually.</footer>
   </div>
 
   <script type="module" src="popup.js"></script>
