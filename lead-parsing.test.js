@@ -121,9 +121,11 @@ function readPlaceholder(filename) {
   return textarea[1];
 }
 
-const webPlaceholder = readPlaceholder('public/index.html');
+// Preserve the exact compact sample from the retired web interface.
+const compactNoteSample = 'don@facility.net DON:Jane Doe admin@facility.net ADMIN:John Smith ' +
+  'Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 Note:Info verified # of beds:100';
 const popupPlaceholder = readPlaceholder('extension/popup.html');
-assert.match(webPlaceholder, / Facility:/);
+assert.match(compactNoteSample, / Facility:/);
 const placeholderFields = {
   facility: 'Name',
   phone: '555-000-0000',
@@ -133,7 +135,7 @@ const placeholderFields = {
   admin_name: 'John Smith',
   admin_email: 'admin@facility.net',
 };
-const webPlaceholderFields = {
+const compactNoteFields = {
   ...placeholderFields,
   note: 'Info verified',
   don_email: 'don@facility.net',
@@ -152,15 +154,15 @@ const specificationCases = [
   ['with an empty Facility row before a standalone quoted Note', 'Facility:\t\r\n"Note: Line one\r\nLine two"\r\n# of beds:\t100', {
     facility: '', phone: '', address: '', note: 'Line one\r\nLine two', beds: '100',
   }],
-  ['from the literal web placeholder with a tab before Facility', webPlaceholder.replace(' Facility:', '\tFacility:'), webPlaceholderFields],
-  ['from the literal web placeholder with a newline before Facility', webPlaceholder.replace(' Facility:', '\nFacility:'), webPlaceholderFields],
+  ['from the compact note sample with a tab before Facility', compactNoteSample.replace(' Facility:', '\tFacility:'), compactNoteFields],
+  ['from the compact note sample with a newline before Facility', compactNoteSample.replace(' Facility:', '\nFacility:'), compactNoteFields],
   ['with a compact role embedded after a tabbed name cell', 'jane@example.com DON:Jane\tSmith john@example.com ADMIN:John Doe Facility:Sample Home', {
     ...expectedBoth, facility: 'Sample Home', phone: '', address: '', note: '', beds: '',
   }],
   ['with the facility preceding contacts in a compact lead', 'Facility:Sample Home DON:Jane Smith john@example.com ADMIN:John Doe', {
     ...expectedAdmin, don_name: 'Jane Smith', facility: 'Sample Home', phone: '', address: '', note: '', beds: '',
   }],
-  ['from the literal web placeholder', webPlaceholder, webPlaceholderFields],
+  ['from the compact note sample', compactNoteSample, compactNoteFields],
   ['from the literal extension placeholder', popupPlaceholder, { ...placeholderFields, note: '' }],
   ['with flexible label spacing, CR row breaks, and a blank row', 'Facility:Sample Home\r\rContact   #: 555-0100\r#   of   beds: 100 beds\rDON: Jane   Smith', {
     facility: 'Sample Home', phone: '555-0100', address: '', note: '', beds: '100', don_name: 'Jane Smith',
@@ -249,8 +251,8 @@ const releaseRegressions = [
     'DON:\tJane Smith Facility:Sample Home Contact #:555 # of beds:100',
     { facility: 'Sample Home', phone: '555', address: '', beds: '100', note: '', don_name: 'Jane Smith' }],
   ...[['tab', '\t'], ['LF', '\n']].map(([name, separator]) => [
-    'B3 ' + name + ' before Note in the literal web placeholder',
-    webPlaceholder.replace(' Note:', separator + 'Note:'), webPlaceholderFields,
+    'B3 ' + name + ' before Note in the compact sample',
+    compactNoteSample.replace(' Note:', separator + 'Note:'), compactNoteFields,
   ]),
 ];
 
@@ -306,7 +308,7 @@ function quotedNoteVariations() {
 }
 
 const separatorVariations = [
-  ...placeholderVariations('web', webPlaceholder, webPlaceholderFields, true),
+  ...placeholderVariations('compact note sample', compactNoteSample, compactNoteFields, true),
   ...placeholderVariations('extension', popupPlaceholder, { ...placeholderFields, note: '' }, false),
   ...quotedNoteVariations(),
 ];

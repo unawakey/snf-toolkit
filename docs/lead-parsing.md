@@ -1,10 +1,10 @@
 # Lead parsing specification
 
-SNF Autofill accepts one labeled lead with facility details and up to two contacts, a Director of Nursing (DON) and an Administrator. Both interfaces use the same parsing rules. The 28 original regression fixtures and their expected field values are compatibility requirements.
+SNF Autofill accepts one labeled lead with facility details and up to two contacts, a Director of Nursing (DON) and an Administrator. The 28 original regression fixtures and their expected field values are compatibility requirements.
 
 ## Supported input and tokenization
 
-- Accept compact single-line text, including both literal UI placeholders, newline-separated labeled text, and tab-separated spreadsheet cells across one or more rows.
+- Accept compact single-line text, including the popup placeholder and compact regression samples, newline-separated labeled text, and tab-separated spreadsheet cells across one or more rows.
 - Accept mixed compact and spreadsheet input where field boundaries are clear. An isolated tab or newline must leave the compact fields recognizable.
 - Outside quoted cells, tabs separate cells and CRLF, LF, or CR separate rows. Preserve empty cells and blank rows while reading the structure.
 - Treat quoted spreadsheet cells as single units. Decode doubled double quotes and preserve embedded tabs and line breaks.
@@ -34,7 +34,7 @@ A label owns its inline value and subsequent value cells in the same row until a
 - Preserve supported note continuations, including an email-only line that belongs to an open note.
 - Treat a quoted value after `Note:` as literal, including a value beginning with `ADMIN:` or another recognized label.
 - A standalone quoted multiline cell beginning with `Note:` can introduce its own field on a new row, including after a blank Facility row. Preserve the form where the label and value share the quoted cell.
-- Keep embedded note line breaks and tabs through the legacy web textarea and fill payload. Browser textarea values use LF for line breaks. The parser preserves the embedded line breaks it receives. The native extension has no verified POWR control for Note.
+- Browser textarea values use LF for line breaks. The parser preserves the embedded line breaks and tabs it receives. The verified POWR form has no mapped Note control.
 
 ## Contact email ownership
 
@@ -53,12 +53,9 @@ Preserve known contact names and emails independently. Leave ordinary missing va
 
 Return a parsing issue for conflicting information, including conflicting repeated labels. Keep ambiguous emails unresolved. A repeated label with conflicting values must be visible to the operator.
 
-| Interface | Behavior |
-| --- | --- |
-| Extension | Show a concise warning and block the affected role until the operator corrects the paste. An unaffected role can still fill when its required fields are present. |
-| Web | Show a concise warning beside the affected fields. Let the operator resolve the ambiguity in the editable fields before filling the affected role. Keep unresolved ambiguity visible. |
+The popup shows a concise warning and blocks the affected role until the operator corrects the paste. An unaffected role can still fill when its required fields are present.
 
-Use the existing interfaces for these warnings and corrections. Retain the operational review of facility details and each contact's role, name, and email against the authorized source, and review the filled form before submission.
+Retain the operational review of facility details and each contact's role, name, and email against the authorized source, and review the filled form before submission.
 
 ## Known limits
 
@@ -66,7 +63,7 @@ Accept one labeled lead at a time. Additional unusual continuation formats requi
 
 ## Shared parser design
 
-Export pure `parseLead(text)` from `extension/lead-parser.mjs`. Tokenize the input, determine field ownership, then resolve contact emails. Return the existing parsed fields and a concise list of parsing issues. Both interfaces use native ES module imports. The unpacked extension imports the module directly, and Express serves that same file through a dedicated route for the web import. Use one implementation without a bundler, new dependencies, or a separate parsing API.
+Export pure `parseLead(text)` from `extension/lead-parser.mjs`. Tokenize the input, determine field ownership, then resolve contact emails. Return the existing parsed fields and a concise list of parsing issues. The unpacked extension and the parser tests import the same ES module directly.
 
 The parser returns `{ fields, issues }`. Issues identify a field such as `don_email` and carry its contact role when applicable. An issue for a shared facility field applies to both roles.
 
@@ -76,12 +73,10 @@ The parser returns `{ fields, issues }`. Issues identify a field such as `don_em
 | --- | --- |
 | `Note:\r\n"ops@example.com"\tADMIN:\tJohn Doe` | Note is `ops@example.com`. Administrator name is John Doe and the email is blank. |
 | `DON: Jane Smith jane@example.com\nADMIN: John Doe john@example.com` | Each name and email stays with its own role. |
-| `jane@example.com DON:Jane Smith john@example.com ADMIN:John Doe\tFacility:Sample Home` | Both contacts and the facility survive the tab. Test the same edit on the actual web placeholder too. |
+| `jane@example.com DON:Jane Smith john@example.com ADMIN:John Doe\tFacility:Sample Home` | Both contacts and the facility survive the tab. |
 | `Facility:\t\r\n"Note: Line one\r\nLine two"\r\n# of beds:\t100` | Facility stays blank. Note is `Line one\r\nLine two`, and beds is `100`. |
 
 ## Verification
 
-- Run `npm test` or `node --test lead-parsing.test.js`. The tests import the shared module directly without starting the server or a browser. Field assertions compare complete records.
-- Run `node --test lead-parsing.browser.test.js` for offline legacy web checks using synthetic leads and mocked `POST /fill` requests. Verify the role, name, email, note, and auto-submit fields in the payload, including corrections in the editable fields.
-- Run `node --test native-fill.browser.test.mjs` to exercise the installed extension copy against local synthetic fixtures. Check both roles, ordinary missing emails, ambiguity blocking, unaffected-role fill, and correction by repasting. See [native extension UAT](native-autofill-uat.md) for the manual procedure.
-- The legacy web test checks that the served parser module matches the shared file. Keep the legacy auto-submit toggle off and use only synthetic records. Keep the live form out of automated verification.
+- Run `npm test` for the parser regression suite. The tests import the module directly and compare complete parsed records.
+- Run `npm run test:browser` to exercise a disposable unpacked copy of the extension against offline synthetic fixtures. Keep the live form out of automated verification. See [native extension UAT](native-autofill-uat.md) for the manual procedure.

@@ -282,6 +282,18 @@ test('production popup retains parser warnings, role ownership, and literal plac
   assert.equal(await field(frame, 'email').inputValue(), 'admin@facility.net');
   assert.equal(await field(frame, 'beds').inputValue(), '100');
 
+  assert.ok(placeholder.includes(' # of beds:'));
+  for (const separator of ['\t', '\n']) {
+    frame = await visit();
+    await paste(placeholder.replace(' # of beds:', separator + 'Note:Info verified # of beds:'));
+    assert.match(await press('#btnAdmin'), /^Fill verified/);
+    await assertRecord(frame, {
+      facility: 'Name', company: true, beds: '100', count: '1', phone: '555-000-0000',
+      address: '123 Main St, City, ST 00000', corporate: '',
+      role: 'Administrator', name: 'John Smith', email: 'admin@facility.net',
+    });
+  }
+
   frame = await visit();
   await paste('Note:\t"Line one\nLine two"\njohn@example.com ADMIN:John Doe\nFacility:Sample Home');
   assert.match(await press('#btnAdmin'), /^Fill verified/);

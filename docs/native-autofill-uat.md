@@ -1,17 +1,17 @@
 # Native extension acceptance test
 
-Run the offline suites first from the repository root with the existing development dependencies and Playwright Chromium installed.
+Run the offline suites first from the repository root after following the [developer setup](../README.md#developer-setup-and-verification).
 
 ```powershell
 npm test
-node --test lead-parsing.browser.test.js native-fill.browser.test.mjs
+npm run test:browser
 ```
 
 The native suite loads a disposable unpacked copy and intercepts requests for reserved `.test` origins. It uses the production parser, popup, frame discovery, and injected fill. The isolated browser profile models action-tab and optional iframe grants. Test the real permission prompt, POWR behavior after focus changes, and the ordinary browser popup in the manual steps below.
 
 ## Prepare the browser
 
-1. Obtain authorization to fill synthetic data on the live webscraper. Leave all test data unsubmitted. Use a fresh test tab and a browser profile without live lead data in the form. Keep the legacy server stopped.
+1. Obtain authorization to fill synthetic data on the live webscraper. Leave all test data unsubmitted. Use a fresh test tab and a browser profile without live lead data in the form.
 2. Load or reload the project's `extension` folder as described in `README.md`. Open `https://www.snfwoundcare.com/webscraper` and wait for the form.
 3. Open **SNF Autofill** on an unrelated tab first. Expect the webscraper tab instruction and disabled lead and fill controls. Open it on the webscraper tab after a fresh installation or after removing POWR site access. Expect **Grant POWR access** before lead entry.
 4. Decline the browser prompt once. Confirm the lead and fill controls stay disabled, and the grant button remains available on the webscraper tab. If the prompt dismisses the popup, reopen it there. Grant access on the next attempt. If the form is still loading, confirm the popup waits with lead entry disabled. Once it says **Ready**, confirm there is no change to the form.
