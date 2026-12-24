@@ -34,7 +34,7 @@ A label owns its inline value and subsequent value cells in the same row until a
 - Preserve supported note continuations, including an email-only line that belongs to an open note.
 - Treat a quoted value after `Note:` as literal, including a value beginning with `ADMIN:` or another recognized label.
 - A standalone quoted multiline cell beginning with `Note:` can introduce its own field on a new row, including after a blank Facility row. Preserve the form where the label and value share the quoted cell.
-- Keep embedded note line breaks and tabs through the web textarea and fill payload. Browser textarea values use LF for line breaks. The parser preserves the embedded line breaks it receives.
+- Keep embedded note line breaks and tabs through the legacy web textarea and fill payload. Browser textarea values use LF for line breaks. The parser preserves the embedded line breaks it receives. The native extension has no verified POWR control for Note.
 
 ## Contact email ownership
 
@@ -82,6 +82,6 @@ The parser returns `{ fields, issues }`. Issues identify a field such as `don_em
 ## Verification
 
 - Run `npm test` or `node --test lead-parsing.test.js`. The tests import the shared module directly without starting the server or a browser. Field assertions compare complete records.
-- Run `node --test lead-parsing.browser.test.js` for the offline browser checks with the existing Playwright installation and its local Chromium. Use the literal placeholders, synthetic leads, and mocked `POST /fill` requests. Verify the role, name, email, note, and auto-submit fields in the payload.
-- Verify that ordinary missing emails can still fill. Check warnings, unaffected-role fill, correction by repasting in the popup, and correction through the editable fields in the web interface. Check quoted multiline notes in the web payload.
-- Verify that the dedicated GET route returns the exact parser file with a JavaScript content type. Smoke-test native imports in the web page and unpacked extension. Keep auto-submit off and use only synthetic records. Keep the live form out of verification.
+- Run `node --test lead-parsing.browser.test.js` for offline legacy web checks using synthetic leads and mocked `POST /fill` requests. Verify the role, name, email, note, and auto-submit fields in the payload, including corrections in the editable fields.
+- Run `node --test native-fill.browser.test.mjs` to exercise the installed extension copy against local synthetic fixtures. Check both roles, ordinary missing emails, ambiguity blocking, unaffected-role fill, and correction by repasting. See [native extension UAT](native-autofill-uat.md) for the manual procedure.
+- The legacy web test checks that the served parser module matches the shared file. Keep the legacy auto-submit toggle off and use only synthetic records. Keep the live form out of automated verification.

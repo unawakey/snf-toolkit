@@ -8,19 +8,14 @@ const origin = 'http://localhost:3747';
 const ambiguityWarning = /ambiguous|conflicting|competing|multiple (?:possible )?emails/i;
 const files = new Map([
   ['/', ['public/index.html', 'text/html']],
-  ['/extension/popup.html', ['extension/popup.html', 'text/html']],
-  ['/extension/popup.js', ['extension/popup.js', 'application/javascript']],
-  ['/extension/popup.css', ['extension/popup.css', 'text/css']],
-  ['/extension/lead-parser.mjs', ['extension/lead-parser.mjs', 'application/javascript']],
   ['/lead-parser.mjs', ['extension/lead-parser.mjs', 'application/javascript']],
 ]);
 
 const facility = '\nFacility: Sample Home\nContact #: 555-0100\n# of beds: 100';
 const missing = 'DON: Jane Smith\njohn@example.com\nADMIN: John Doe' + facility;
 const conflicting = 'jane@example.com\tDON:\tJane Smith\tother@example.com\njohn@example.com\nADMIN: John Doe' + facility;
-const corrected = 'jane@example.com\nDON: Jane Smith\njohn@example.com\nADMIN: John Doe' + facility;
 
-async function openInterface(browser, t, web) {
+async function openWeb(browser, t) {
   const context = await browser.newContext();
   t.after(() => context.close());
   // Serve workspace files and intercept requests entirely inside the browser.
@@ -45,10 +40,10 @@ async function openInterface(browser, t, web) {
     if (request.url() === origin + '/fill' && request.method() === 'POST') fills.push(request.postDataJSON());
   });
 
-  const moduleUrl = origin + (web ? '/lead-parser.mjs' : '/extension/lead-parser.mjs');
+  const moduleUrl = origin + '/lead-parser.mjs';
   const [moduleResponse] = await Promise.all([
     page.waitForResponse(response => response.url() === moduleUrl),
-    page.goto(origin + (web ? '/' : '/extension/popup.html')),
+    page.goto(origin + '/'),
   ]);
   assert.equal(moduleResponse.status(), 200);
   assert.deepStrictEqual(await moduleResponse.body(), await readFile(path.join(__dirname, 'extension', 'lead-parser.mjs')));
@@ -57,7 +52,7 @@ async function openInterface(browser, t, web) {
     page, raw, fills,
     async paste(text) {
       await raw.fill(text);
-      if (web) await page.locator('#parseBtn').click();
+      await page.locator('#parseBtn').click();
     },
   };
 }
@@ -75,53 +70,47 @@ function assertContact(payload, role, name, email) {
   );
 }
 
-test('offline lead interfaces', async (t) => {
+test('offline legacy web interface', async (t) => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
 
-  for (const [label, web] of [['web', true], ['extension popup', false]]) {
-    await t.test(label + ' fills both roles from its literal placeholder', async (t) => {
-      const { page, raw, paste } = await openInterface(browser, t, web);
-      const placeholder = await raw.getAttribute('placeholder');
-      assert.ok(placeholder);
-      await paste(placeholder);
-      const don = await fill(page, '#btnDon');
-      assertContact(don, 'DON', 'Jane Doe', web ? 'don@facility.net' : '');
-      assertContact(await fill(page, '#btnAdmin'), 'Administrator', 'John Smith', 'admin@facility.net');
-      assert.equal(don.note, web ? 'Info verified' : '');
-    });
+  await t.test('fills both roles from the literal placeholder', async (t) => {
+    const { page, raw, paste } = await openWeb(browser, t);
+    const placeholder = await raw.getAttribute('placeholder');
+    assert.ok(placeholder);
+    await paste(placeholder);
+    const don = await fill(page, '#btnDon');
+    assertContact(don, 'DON', 'Jane Doe', 'don@facility.net');
+    assertContact(await fill(page, '#btnAdmin'), 'Administrator', 'John Smith', 'admin@facility.net');
+    assert.equal(don.note, 'Info verified');
+  });
 
-    await t.test(label + ' allows an ordinary missing email', async (t) => {
-      const { page, paste } = await openInterface(browser, t, web);
-      await paste(missing);
-      assertContact(await fill(page, '#btnDon'), 'DON', 'Jane Smith', '');
-      assert.equal(await page.getByText(ambiguityWarning).first().isVisible(), false);
-    });
+  await t.test('allows an ordinary missing email', async (t) => {
+    const { page, paste } = await openWeb(browser, t);
+    await paste(missing);
+    assertContact(await fill(page, '#btnDon'), 'DON', 'Jane Smith', '');
+    assert.equal(await page.getByText(ambiguityWarning).first().isVisible(), false);
+  });
 
-    await t.test(label + ' keeps a conflicting email unresolved until correction', async (t) => {
-      const { page, paste, fills } = await openInterface(browser, t, web);
-      await paste(conflicting);
-      assertContact(await fill(page, '#btnAdmin'), 'Administrator', 'John Doe', 'john@example.com');
+  await t.test('keeps a conflicting email unresolved until correction', async (t) => {
+    const { page, paste, fills } = await openWeb(browser, t);
+    await paste(conflicting);
+    assertContact(await fill(page, '#btnAdmin'), 'Administrator', 'John Doe', 'john@example.com');
 
-      const donButton = page.locator('#btnDon');
-      if (await donButton.isEnabled()) await donButton.click();
-      const warned = await page.getByText(ambiguityWarning).first().waitFor().then(() => true, () => false);
-      assert.deepStrictEqual(
-        { warned, filledRoles: fills.map(({ poc_role }) => poc_role) },
-        { warned: true, filledRoles: ['Administrator'] },
-      );
+    const donButton = page.locator('#btnDon');
+    if (await donButton.isEnabled()) await donButton.click();
+    const warned = await page.getByText(ambiguityWarning).first().waitFor().then(() => true, () => false);
+    assert.deepStrictEqual(
+      { warned, filledRoles: fills.map(({ poc_role }) => poc_role) },
+      { warned: true, filledRoles: ['Administrator'] },
+    );
 
-      if (web) {
-        await page.locator('#f_don_email').fill('jane@example.com');
-      } else {
-        await paste(corrected);
-      }
-      assertContact(await fill(page, '#btnDon'), 'DON', 'Jane Smith', 'jane@example.com');
-    });
-  }
+    await page.locator('#f_don_email').fill('jane@example.com');
+    assertContact(await fill(page, '#btnDon'), 'DON', 'Jane Smith', 'jane@example.com');
+  });
 
   await t.test('web requires a valid edit to the affected field and reopens a cleared issue', async (t) => {
-    const { page, paste, fills } = await openInterface(browser, t, true);
+    const { page, paste, fills } = await openWeb(browser, t);
     await paste(conflicting);
     const email = page.locator('#f_don_email');
     const warning = page.locator('#f_don_email_issue');
@@ -148,29 +137,9 @@ test('offline lead interfaces', async (t) => {
     assertContact(await fill(page, '#btnDon'), 'DON', 'Jane Smith', '');
   });
 
-  await t.test('popup sends the B1 Administrator prefix separately from its completed note', async (t) => {
-    const { page, paste } = await openInterface(browser, t, false);
-    await paste('Note:\t"Line one\nLine two"\njohn@example.com ADMIN:John Doe\nFacility:Sample Home');
-    assert.deepStrictEqual(await fill(page, '#btnAdmin'), {
-      facility: 'Sample Home', phone: '', address: '', beds: '', note: 'Line one\nLine two',
-      poc_role: 'Administrator', poc_name: 'John Doe', poc_email: 'john@example.com', autoSubmit: false,
-    });
-  });
-
-  await t.test('popup sends the B2 role and facility fields after a tab after ADMIN', async (t) => {
-    const { page, raw, paste } = await openInterface(browser, t, false);
-    const placeholder = await raw.getAttribute('placeholder');
-    assert.match(placeholder, /ADMIN:John Smith/);
-    await paste(placeholder.replace('ADMIN:', 'ADMIN:\t'));
-    assert.deepStrictEqual(await fill(page, '#btnAdmin'), {
-      facility: 'Name', phone: '555-000-0000', address: '123 Main St, City, ST 00000', beds: '100', note: '',
-      poc_role: 'Administrator', poc_name: 'John Smith', poc_email: 'admin@facility.net', autoSubmit: false,
-    });
-  });
-
   for (const [name, separator] of [['tab', '\t'], ['LF', '\n']]) {
     await t.test('web sends the B3 note and beds after ' + name + ' before Note', async (t) => {
-      const { page, raw, paste } = await openInterface(browser, t, true);
+      const { page, raw, paste } = await openWeb(browser, t);
       const placeholder = await raw.getAttribute('placeholder');
       assert.match(placeholder, / Note:/);
       await paste(placeholder.replace(' Note:', separator + 'Note:'));
@@ -182,7 +151,7 @@ test('offline lead interfaces', async (t) => {
   }
 
   await t.test('web payload preserves a quoted note line break, tab and label text', async (t) => {
-    const { page, paste } = await openInterface(browser, t, true);
+    const { page, paste } = await openWeb(browser, t);
     await paste('DON: Jane Smith' + facility + '\nNote:\t"Line one\r\nADMIN: verify\t""next week"""');
     const payload = await fill(page, '#btnDon');
     assert.equal(payload.note, 'Line one\nADMIN: verify\t"next week"');

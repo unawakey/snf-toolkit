@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "SNF Native Fill Spike",
+  "version": "0.1.0",
+  "minimum_chrome_version": "106",
+  "permissions": ["scripting", "webNavigation"],
+  "host_permissions": ["http://127.0.0.1:3750/*"],
+  "optional_host_permissions": ["http://localhost:3751/*"],
+  "action": { "default_popup": "popup.html" }
+}
