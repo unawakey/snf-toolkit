@@ -1,6 +1,6 @@
-# SNF Autofill
+# SNF Toolkit
 
-Fill the SNF Wound Care webscraper from a pasted lead using the browser extension.
+SNF Toolkit is a browser extension for skilled nursing workflows. Its current feature, Autofill, fills the SNF Wound Care webscraper from a pasted lead. Planned additions include facility discovery, lead generation, and healthcare workflow utilities.
 
 ## Operator installation on Windows and macOS
 
@@ -9,13 +9,13 @@ You need a compatible Chrome or Brave browser that supports Chromium 106 or late
 1. If the folder was delivered in a ZIP file, extract it using File Explorer on Windows or Finder on macOS.
 2. In Chrome, enter `chrome://extensions/` in the address bar. In Brave, enter `brave://extensions/`.
 3. Turn on **Developer mode**, choose **Load unpacked**, and select the `extension` folder containing `manifest.json`.
-4. Open **SNF Autofill** from the browser's Extensions menu. If you update the files in the same folder, use **Reload** on the extension's card.
+4. Open **SNF Toolkit** from the browser's Extensions menu. If you update the files in the same folder, use **Reload** on the extension's card.
 
 [Chrome's unpacked extension guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) ? [Brave Community unpacked installation steps](https://community.brave.app/t/debugging-custom-extension-add-ons/169217)
 
-## Use the extension
+## Use Autofill
 
-1. Open https://www.snfwoundcare.com/webscraper in the active tab, then open SNF Autofill. The popup checks the tab, permission, and whether the form has rendered before enabling lead entry.
+1. Open https://www.snfwoundcare.com/webscraper in the active tab, then open SNF Toolkit. The popup checks the tab, permission, and whether the form has rendered before enabling lead entry.
 2. If you see **Grant POWR access**, choose it and approve access to `www.powr.io`. If the browser closes the popup, reopen it on the webscraper tab. If the popup is waiting for the form, give the page time to load. Reload the webscraper and reopen the popup if the form stays unavailable.
 3. When the popup says **Ready**, paste one lead and check the facility and contact details against the authorized source. The paste stays in the open popup. Choose **Fill as DON** or **Fill as Admin** to check all ten mapped controls before filling. Correct any ambiguity for that role and try again. Facility and the selected contact name are required. An ordinary missing email is allowed.
 4. If the form already contains mapped values, choose **Overwrite and fill** only after confirming it is safe to replace those values. Cancel leaves the form as it was. Missing mapped fields such as email, phone, address, and beds are cleared when a fill succeeds.

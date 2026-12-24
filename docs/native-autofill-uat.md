@@ -1,4 +1,4 @@
-# Native extension acceptance test
+# Autofill acceptance test
 
 Run the offline suites first from the repository root after following the [developer setup](../README.md#developer-setup-and-verification).
 
@@ -13,7 +13,7 @@ The native suite loads a disposable unpacked copy and intercepts requests for re
 
 1. Obtain authorization to fill synthetic data on the live webscraper. Leave all test data unsubmitted. Use a fresh test tab and a browser profile without live lead data in the form.
 2. Load or reload the project's `extension` folder as described in `README.md`. Open `https://www.snfwoundcare.com/webscraper` and wait for the form.
-3. Open **SNF Autofill** on an unrelated tab first. Expect the webscraper tab instruction and disabled lead and fill controls. Open it on the webscraper tab after a fresh installation or after removing POWR site access. Expect **Grant POWR access** before lead entry.
+3. Open **SNF Toolkit** on an unrelated tab first. Expect the webscraper tab instruction and disabled lead and fill controls. Open it on the webscraper tab after a fresh installation or after removing POWR site access. Expect **Grant POWR access** before lead entry.
 4. Decline the browser prompt once. Confirm the lead and fill controls stay disabled, and the grant button remains available on the webscraper tab. If the prompt dismisses the popup, reopen it there. Grant access on the next attempt. If the form is still loading, confirm the popup waits with lead entry disabled. Once it says **Ready**, confirm there is no change to the form.
 5. Paste the synthetic lead below. Close and reopen the popup before filling. Confirm the paste is empty and the permission and form are checked again. Repaste and choose **Fill as DON**. To check revocation, remove POWR access in the browser's extension settings, or remove and reload the unpacked extension if the browser provides no per-site revoke control. Reopen the popup and confirm the grant requirement returns. Restore access before continuing.
 

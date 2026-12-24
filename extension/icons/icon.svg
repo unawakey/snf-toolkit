@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="SNF">
-  <rect width="128" height="128" rx="28" fill="#dc2626"/>
-  <path d="M64 96c-1.6 0-3.2-.6-4.4-1.7C46.7 82.2 34 71.2 34 57.1c0-10.1 8.2-18.3 18.3-18.3 6.3 0 11.7 3.1 15.2 7.9 3.5-4.8 8.9-7.9 15.2-7.9 10.1 0 18.3 8.2 18.3 18.3 0 14.1-12.7 25.1-25.6 37.2-1.2 1.1-2.8 1.7-4.4 1.7z" fill="#ffffff"/>
-  <text x="64" y="72" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#dc2626">SNF</text>
-</svg>

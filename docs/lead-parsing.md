@@ -1,6 +1,6 @@
 # Lead parsing specification
 
-SNF Autofill accepts one labeled lead with facility details and up to two contacts, a Director of Nursing (DON) and an Administrator. The 28 original regression fixtures and their expected field values are compatibility requirements.
+The Autofill feature in SNF Toolkit accepts one labeled lead with facility details and up to two contacts, a Director of Nursing (DON) and an Administrator. The 28 original regression fixtures and their expected field values are compatibility requirements.
 
 ## Supported input and tokenization
 
