@@ -87,8 +87,9 @@ textarea {
 }
 
 .btn.primary { background: var(--primary); color: #fff; }
-.btn.primary:hover { background: var(--primary-dark); }
+.btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--primary-dark); }
 .btn.secondary { background: var(--secondary); color: #fff; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 
 .status {
   font-size: 12px;
@@ -101,7 +102,10 @@ textarea {
   font-size: 10px;
   max-height: 120px;
   overflow-y: auto;
+  margin-top: 6px;
   border-top: 1px dashed var(--border);
   padding-top: 6px;
   color: #374151;
 }
+
+.log:empty { display: none; }

@@ -3,39 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SNF Autofill</title>
+  <title>SNF Toolkit</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <div class="app">
+  <div class="app" aria-busy="true">
     <header class="header">
       <div class="header-icon">SNF</div>
       <div>
         <h1>Autofill</h1>
-        <p>Paste lead, parse, send to local server</p>
+        <p>Fill the POWR form in the active webscraper tab</p>
       </div>
     </header>
 
     <section class="card">
-      <div class="card-title">Raw lead</div>
-      <textarea id="rawInput" placeholder="DON:Jane Doe admin@facility.net ADMIN:John Smith Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 # of beds:100"></textarea>
+      <label class="card-title" for="rawInput">Raw lead</label>
+      <textarea id="rawInput" disabled placeholder="DON:Jane Doe admin@example.test ADMIN:John Smith Facility:Name Contact #:555-000-0000 Address:123 Main St, City, ST 00000 # of beds:100"></textarea>
     </section>
 
     <section class="card">
       <div class="card-title">Actions</div>
       <div class="actions">
-        <button id="btnDon" class="btn primary">Fill as DON</button>
-        <button id="btnAdmin" class="btn secondary">Fill as Admin</button>
+        <button id="btnDon" disabled class="btn primary">Fill as DON</button>
+        <button id="btnAdmin" disabled class="btn secondary">Fill as Admin</button>
       </div>
     </section>
 
     <section class="card">
       <div class="card-title">Status</div>
-      <div id="status" class="status">Idle</div>
+      <div id="leadWarning" class="status" role="status" hidden></div>
+      <div id="status" class="status" role="status">Checking the webscraper and POWR access.</div>
+      <button id="grant" class="btn secondary" hidden>Grant POWR access</button>
+      <div id="overwriteActions" hidden>
+        <div class="actions">
+          <button id="confirmOverwrite" class="btn primary">Overwrite and fill</button>
+          <button id="cancelOverwrite" class="btn secondary">Cancel</button>
+        </div>
+      </div>
       <div id="log" class="log"></div>
     </section>
   </div>
 
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

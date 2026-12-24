@@ -1,13 +1,12 @@
 {
-  "name": "snf-autofill",
+  "name": "snf-toolkit",
   "version": "1.0.0",
-  "description": "SNF Wound Care form autofiller",
-  "main": "server.js",
+  "description": "SNF Toolkit browser extension for skilled nursing workflows",
   "scripts": {
-    "start": "node server.js"
+    "test": "node --test lead-parsing.test.js",
+    "test:browser": "node --test native-fill.browser.test.mjs"
   },
-  "dependencies": {
-    "express": "^4.18.2",
+  "devDependencies": {
     "playwright": "^1.40.0"
   }
 }

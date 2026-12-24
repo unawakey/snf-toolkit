@@ -2,19 +2,21 @@
 
 ## Current project behavior
 
-- SNF Autofill takes pasted lead text and fills the SNF Wound Care webscraper form for a Director of Nursing (DON) or Administrator.
-- `server.js` is the Express entry point on port 3747. It serves `public/index.html` and handles `POST /fill`, `POST /inspect`, and `POST /reset`. Playwright drives the external POWR form iframe in a visible browser, preferring Brave on Windows when found and otherwise using Chromium.
-- `public/index.html` parses pasted leads, lets the operator edit parsed fields, and provides fill, reset, and debug controls. Auto-submit starts off. `extension/manifest.json` defines the Manifest V3 extension, whose popup logic in `extension/popup.js` parses leads separately and sends fill requests to `http://localhost:3747` with auto-submit off. Check both parsers when changing shared parsing behavior.
+- SNF Toolkit is a Manifest V3 extension whose current feature is Autofill. On the SNF Wound Care webscraper tab, the operator pastes a lead and chooses **Fill as DON** or **Fill as Admin**. Operators load the self-contained extension folder unpacked in compatible Chrome or Brave on Windows or macOS. The browser runs all operational code directly from that folder.
+- The popup checks the active browser tab, discovers the verified POWR iframe by its direct parent and component identifiers, and targets its browser document ID. It uses temporary `activeTab` access, `webNavigation`, and `scripting`. On open, the popup checks POWR access and form readiness before enabling the paste field and fill buttons. The operator grants the separate `www.powr.io` origin using the popup button, and choosing a fill role remains a separate action.
+- Native fill validates the ten mapped controls before writing, asks for confirmation when mapped values already exist, and rechecks the document and values before a confirmed overwrite. Missing mapped text fields are cleared. The popup reports per-field outcomes from two delayed read-backs. The operator can manually edit the filled form. The extension has no submission path.
+- The extension and parser tests use the same pure `parseLead(text)` from `extension/lead-parser.mjs`. The parser resolves ownership before assigning emails, reports ambiguities, and permits ordinary missing emails. The popup blocks the affected role until the operator corrects the paste. See `docs/lead-parsing.md`.
 
-## Existing setup and development verification
+## Setup and development verification
 
-- `README.txt` documents Windows setup with Node.js LTS. `SETUP.bat` runs `npm install` and `npx playwright install chromium`. `START.bat` runs `node server.js`, also the command behind `npm start`. The web UI is at `http://localhost:3747`.
-- There is no configured automated test suite or test script. Review the diff and manually verify affected behavior with synthetic leads in the relevant UI when execution is in scope. For parser or payload changes, check DON and Administrator mappings and missing fields. Use a local stub or mocked requests for fill and submission checks. The real `/fill`, `/inspect`, and `/reset` handlers can navigate to the live site.
+- See [README.md](README.md) for operator installation and developer setup, and [native extension UAT](docs/native-autofill-uat.md) for manual acceptance steps.
+- Developers use Node.js for the parser suite and Playwright Chromium for offline extension integration. Run `npm test` and `npm run test:browser` from the repository root. The browser suite loads a disposable copy of the extension against synthetic cross-origin fixtures and models browser-action access and the optional grant. Verify both contact roles, ambiguity blocking, missing fields, overwrite confirmation, frame and control checks, and partial read-back results as applicable.
+- Keep the live form out of automated tests. Review the diff and use synthetic test data for authorized manual verification. Run live UAT only with separate authorization and leave synthetic records unsubmitted.
 
 ## Development policies
 
 - Keep changes small, focused, and reversible. Preserve existing behavior unless explicitly requested otherwise. Reuse existing code where appropriate and avoid unnecessary dependencies, abstractions, or architecture changes.
-- Require a human to verify the facility details and each contact's role, name, and email against the authorized source before operational use. The current parsers assign emails by appearance order, a known limitation that future implementations may address. Review the parsed values and the filled form before submission.
+- Require a human to verify the facility details and each contact's role, name, and email against the authorized source before operational use. Review the parsed values and the filled form before submission.
 - Use synthetic records for development and testing. Keep confidential client data, credentials, and real spreadsheet records out of code, fixtures, Git, logs, screenshots, and shared reports.
-- Keep auto-submit off during development and testing. Do not submit live external forms, manually or automatically, without explicit authorization.
+- Do not implement automated submission in the extension. Do not submit live external forms, manually or automatically, without explicit authorization.
 - Use focused task branches and open pull requests into `main`. Do not create branches or perform Git write operations, including commits, pushes, and merges, without explicit authorization. Report what changed, what was verified, the results, and any assumptions or limitations, including checks that were skipped.
