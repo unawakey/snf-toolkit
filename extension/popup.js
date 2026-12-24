@@ -11,6 +11,7 @@ const adminButton = document.getElementById('btnAdmin');
 const grantButton = document.getElementById('grant');
 const overwriteActions = document.getElementById('overwriteActions');
 const results = document.getElementById('log');
+const status = document.getElementById('status');
 const app = document.querySelector('.app');
 let pending = null;
 let busy = false;
@@ -18,8 +19,8 @@ let readiness = 'checking';
 let retry;
 let refreshRequired = false;
 
-function setStatus(message) {
-  const status = document.getElementById('status');
+function setStatus(message, tone = 'neutral') {
+  status.dataset.tone = tone;
   if (status.textContent !== message) status.textContent = message;
 }
 
@@ -69,13 +70,13 @@ async function checkReadiness({ afterGrant, denied } = {}) {
   ]);
   if (!snapshot) {
     readiness = 'wrong-tab';
-    setStatus('Open the SNF Wound Care webscraper in the active tab.');
+    setStatus('Open the SNF Wound Care webscraper in the active tab.', 'warning');
     return null;
   }
 
   if (!permitted) {
     readiness = 'permission';
-    setStatus(denied ? 'POWR access was declined. Grant access to continue.' : 'Grant POWR access to continue.');
+    setStatus(denied ? 'POWR access was declined. Grant access to continue.' : 'Grant POWR access to continue.', 'warning');
     return null;
   }
 
@@ -99,7 +100,7 @@ async function checkReadiness({ afterGrant, denied } = {}) {
       // The frame can disappear or access can change during the read-only probe.
       if (!await chrome.permissions.contains(frameAccess)) {
         readiness = 'permission';
-        setStatus('Grant POWR access to continue.');
+        setStatus('Grant POWR access to continue.', 'warning');
         return null;
       }
     }
@@ -107,14 +108,14 @@ async function checkReadiness({ afterGrant, denied } = {}) {
 
   readiness = 'unavailable';
   setStatus((afterGrant ? 'POWR access granted. ' : '') +
-    'Waiting for a single verified POWR form. If it stays unavailable, reload the webscraper.');
+    'Waiting for a single verified POWR form. If it stays unavailable, reload the webscraper.', 'warning');
   return null;
 }
 
 function refreshReadiness(options) {
   return runAction(async () => {
     if (await checkReadiness(options)) {
-      setStatus(readyStatus);
+      setStatus(readyStatus, 'ready');
     }
   });
 }
@@ -125,7 +126,7 @@ async function runFill(record, approval = null) {
   const { snapshot, target } = ready;
   const sameFrames = latest => JSON.stringify(latest) === JSON.stringify(snapshot);
   if ((approval && !sameFrames(approval.snapshot)) || !sameFrames(await findFrames())) {
-    setStatus('The active page or POWR iframe changed. Choose a fill action to review the form again.');
+    setStatus('The active page or POWR iframe changed. Choose a fill action to review the form again.', 'warning');
     return;
   }
 
@@ -142,12 +143,12 @@ async function runFill(record, approval = null) {
   } catch {
     // Browser errors can include signed frame URLs.
     if (!await chrome.permissions.contains(frameAccess)) readiness = 'permission';
-    setStatus('The browser could not return field results. Check POWR access and review the form for partial changes.');
+    setStatus('The browser could not return field results. Check POWR access and review the form for partial changes.', 'error');
     return;
   }
 
   if (execution?.documentId !== documentId || !execution.result) {
-    setStatus('The target document could not be verified. Review the form before retrying.');
+    setStatus('The target document could not be verified. Review the form before retrying.', 'error');
     return;
   }
 
@@ -159,15 +160,15 @@ async function runFill(record, approval = null) {
   }
 
   if (!sameFrames(await findFrames())) {
-    setStatus('The active page or POWR iframe changed. Review the form for partial changes.');
+    setStatus('The active page or POWR iframe changed. Review the form for partial changes.', 'error');
     return;
   }
   if (outcome.overwrite) {
     pending = { snapshot, record, values: outcome.overwrite };
-    setStatus('This form already contains mapped values. Overwrite them and clear mapped fields missing from the lead?');
+    setStatus('This form already contains mapped values. Overwrite them and clear mapped fields missing from the lead?', 'warning');
     return;
   }
-  setStatus(outcome.status);
+  setStatus(outcome.status, outcome.tone);
 }
 
 async function runAction(action) {
@@ -178,7 +179,7 @@ async function runAction(action) {
   try {
     await action();
   } catch {
-    setStatus('Could not confirm the operation. Check browser access and review the form before retrying.');
+    setStatus('Could not confirm the operation. Check browser access and review the form before retrying.', 'error');
   } finally {
     busy = false;
     if (refreshRequired) pending = null;
@@ -193,22 +194,22 @@ async function runAction(action) {
 function fill(type) {
   if (busy || pending || readiness !== 'ready') return;
   if (!rawInput.value.trim()) {
-    setStatus('Paste lead data first');
+    setStatus('Paste lead data first', 'warning');
     return;
   }
   const { fields: lead, issues } = parseLead(rawInput.value);
   showLeadIssues(issues);
   if (hasBlockingIssue(issues, type)) {
-    setStatus('Correct the pasted lead before filling this role');
+    setStatus('Correct the pasted lead before filling this role', 'warning');
     return;
   }
   if (!lead.facility) {
-    setStatus('Facility is required');
+    setStatus('Facility is required', 'warning');
     return;
   }
   const name = lead[type + '_name'];
   if (!name) {
-    setStatus('Name is required');
+    setStatus('Name is required', 'warning');
     return;
   }
 
@@ -234,11 +235,11 @@ grantButton.addEventListener('click', () => runAction(async () => {
     // Call request before any await to preserve the browser's user gesture.
     granted = await chrome.permissions.request(frameAccess);
   } catch {
-    setStatus('The browser could not request POWR access. Try again or check extension site access.');
+    setStatus('The browser could not request POWR access. Try again or check extension site access.', 'error');
     return;
   }
   if (await checkReadiness({ afterGrant: granted, denied: !granted })) {
-    setStatus(readyStatus);
+    setStatus(readyStatus, 'ready');
   }
 }));
 chrome.permissions.onRemoved.addListener(({ origins }) => {

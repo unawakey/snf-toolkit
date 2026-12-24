@@ -98,6 +98,7 @@ export async function fillForm(parentOrigin, powr, intended, fields, record, app
   if (original.some(item => item.issue) || owners.size > 1) {
     return {
       status: 'Preflight failed. No fields were changed.',
+      tone: 'error',
       rows: original.map(item => [item.label, item.issue ||
         (owners.size > 1 ? 'expected controls have different form owners' : 'skipped')]),
     };
@@ -111,7 +112,10 @@ export async function fillForm(parentOrigin, powr, intended, fields, record, app
   // Scripting arguments use JSON. Use nulls for a select with no selection.
   const snapshot = JSON.stringify(values);
   if (approvedValues !== null && approvedValues !== snapshot) {
-    return { status: 'Form values changed before confirmation. Choose a fill action to review the form again.' };
+    return {
+      status: 'Form values changed before confirmation. Choose a fill action to review the form again.',
+      tone: 'warning',
+    };
   }
   if (approvedValues === null && original.some(item => !item.blankOrDefault)) {
     return { overwrite: snapshot };
@@ -179,6 +183,7 @@ export async function fillForm(parentOrigin, powr, intended, fields, record, app
   );
   const verifiedCount = confirmed.filter(Boolean).length;
   return {
+    tone: verifiedCount === fields.length ? 'ready' : 'error',
     status: verifiedCount === fields.length
       ? 'Fill verified. Review the form before submitting manually.'
       : `Fill incomplete. ${verifiedCount} of ${fields.length} fields verified. Review the form.`,
